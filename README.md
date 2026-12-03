@@ -1,11 +1,25 @@
 # Local Voice Typing
 
+<p align="center">
+  <img src="docs/store-icon.png" alt="Local Voice Typing icon" width="96">
+</p>
+
 Minimal, 100% on-device voice typing into any web text box using the browser's built-in local `SpeechRecognition` engine (introduced in Firefox 160 with NVIDIA Parakeet / Nemotron models).
 
 - **100% offline & private:** No cloud servers, no accounts, no telemetry, no bundled bloat — audio never leaves your machine.
 - **Works in any web text box:** Plain `<input>`, `<textarea>`, and rich `contenteditable` editors (Gmail, Slack, Reddit, GitHub, AI chat apps, etc.) with automatic smart spacing.
 - **Instant triggers:** Press **`Ctrl+Space`** (customizable inside the extension's Settings page for any modifier combo or `F1`–`F24` key), click the **toolbar mic button**, or right-click inside a text box → **Local Voice Typing**.
 - **Live preview HUD:** A lightweight Shadow DOM pill in the bottom-right corner shows live interim words, a **Stop** button, and a **⚙** settings shortcut without stealing focus from your text box.
+
+## Screenshots
+
+| Dictating into any web text box | Language, hotkey & test settings |
+| :---: | :---: |
+| ![Live local dictation](docs/screenshot-dictation.png) | ![Local Voice Typing settings](docs/screenshot-settings.png) |
+
+## Install
+
+- **Firefox Add-ons (AMO):** https://addons.mozilla.org/en-US/firefox/addon/local-voice-typing/ *(pending initial review)*
 
 ## Requirements
 
