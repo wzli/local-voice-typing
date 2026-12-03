@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Local Voice Typing Settings</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --card: #f7f8fa;
+      --border: #dde1e7;
+      --fg: #1a202c;
+      --muted: #556070;
+      --accent: #2563eb;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #16181d;
+        --card: #20232a;
+        --border: #313641;
+        --fg: #edf2f7;
+        --muted: #a0aec0;
+        --accent: #3b82f6;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --err: #f87171;
+      }
+    }
+    body {
+      margin: 0;
+      padding: 28px 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font: 15px/1.5 system-ui, -apple-system, sans-serif;
+    }
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { margin: 0 0 20px; color: var(--muted); }
+    .banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      background: color-mix(in srgb, var(--warn) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+    }
+    .banner.show { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .title { font-weight: 600; }
+    .status { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .status.ok { color: var(--ok); }
+    .status.warn { color: var(--warn); }
+    .status.err { color: var(--err); }
+    select, button, textarea {
+      font: inherit;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+    select {
+      padding: 6px 10px;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    button {
+      padding: 7px 14px;
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    button.recording {
+      background: #e53e3e;
+    }
+    button:disabled { opacity: 0.55; cursor: default; }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 92px;
+      margin-top: 10px;
+      padding: 10px;
+      background: var(--bg);
+      color: var(--fg);
+      resize: vertical;
+    }
+    kbd, code {
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      border: 1px solid var(--border);
+      font: 600 13px/1.3 ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Local Voice Typing</h1>
+    <p class="sub">100% on-device speech-to-text using your browser's local speech model.</p>
+
+    <div id="banner" class="banner"></div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="title">1. Language &amp; Local Speech Model</div>
+          <div id="model-status" class="status">Checking…</div>
+        </div>
+        <div class="row">
+          <select id="lang-select">
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="zh-CN">Chinese (Mandarin)</option>
+            <option value="zh-HK">Chinese (HK)</option>
+            <option value="ja-JP">Japanese</option>
+            <option value="ko-KR">Korean</option>
+            <option value="es-ES">Spanish</option>
+            <option value="fr-FR">French</option>
+            <option value="de-DE">German</option>
+          </select>
+          <button id="download-btn" type="button">Download Model</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="title">2. Hotkey</div>
+          <div class="status">
+            Current shortcut: <kbd id="shortcut-label">Ctrl+Space</kbd> (supports modifier combos like Ctrl+Space or function keys like F14/F15).
+          </div>
+        </div>
+        <div class="row">
+          <button id="shortcut-btn" type="button">Change Shortcut</button>
+          <button id="shortcut-reset-btn" class="secondary" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">3. Test Voice Typing</div>
+      <div class="status">
+        Click inside the box below and press <kbd id="shortcut-label-test">Ctrl+Space</kbd> (or click the toolbar mic button). On each website, approve your browser's microphone prompt once and tick <em>Remember this decision</em>.
+      </div>
+      <textarea id="test-box" placeholder="Click here, press your shortcut (or click the toolbar mic icon), and speak…"></textarea>
+    </div>
+  </main>
+  <script src="content.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>

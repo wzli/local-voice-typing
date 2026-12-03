@@ -1,0 +1,65 @@
+{
+  "manifest_version": 2,
+  "name": "Local Voice Typing",
+  "version": "1.0.0",
+  "description": "Local, on-device voice typing into any web text box using built-in browser speech recognition.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "local-voice-typing@wzli.github.io",
+      "strict_min_version": "160.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
+  },
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "storage",
+    "tabs",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_action": {
+    "default_area": "navbar",
+    "default_icon": {
+      "48": "icon.svg",
+      "96": "icon.svg"
+    },
+    "theme_icons": [
+      {
+        "light": "icon-light.svg",
+        "dark": "icon.svg",
+        "size": 32
+      }
+    ],
+    "default_title": "Local Voice Typing (Ctrl+Space)"
+  },
+  "options_ui": {
+    "page": "setup.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "homepage_url": "https://github.com/wzli/local-voice-typing"
+}

@@ -1,0 +1,23 @@
+{
+  "summary": {
+    "en-US": "100% on-device voice typing into any web text box using the browser's built-in local speech recognition. No cloud, no account."
+  },
+  "description": {
+    "en-US": "Dictate directly into any web text box (<input>, <textarea>, and rich editors like Gmail, Slack, Reddit, and chat apps) using the browser's built-in on-device SpeechRecognition engine (Firefox 160+).\n\nFeatures:\n- 100% local and private: zero cloud uploads, zero accounts, zero telemetry.\n- Default Ctrl+Space hotkey, fully customizable inside the add-on's own Settings page (supports modifier combos and F1-F24 keys).\n- Toolbar microphone button (pinned to the toolbar, movable via Customize Toolbar) and right-click context menu.\n- Non-intrusive floating pill showing live interim speech and a Stop button without stealing focus.\n- Supports multiple languages backed by Firefox's downloadable on-device speech models.\n\nFirst-time use downloads the local speech model directly through Firefox's built-in AI model manager."
+  },
+  "categories": {
+    "firefox": [
+      "language-support",
+      "social-communication"
+    ]
+  },
+  "homepage": {
+    "en-US": "https://github.com/wzli/local-voice-typing"
+  },
+  "support_url": {
+    "en-US": "https://github.com/wzli/local-voice-typing/issues"
+  },
+  "version": {
+    "license": "MIT"
+  }
+}
