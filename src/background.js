@@ -58,6 +58,9 @@ async function openSetup(reason = "", detail = "") {
   const existing = await browser.tabs.query({ url: baseUrl + "*" });
   if (existing.length > 0) {
     await browser.tabs.update(existing[0].id, { active: true });
+    if (existing[0].windowId != null) {
+      await browser.windows.update(existing[0].windowId, { focused: true });
+    }
     if (reason) {
       browser.runtime.sendMessage({ type: "extBanner", reason, detail }).catch(() => {});
     }
@@ -208,13 +211,20 @@ browser.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-browser.tabs.onRemoved.addListener((tabId) => {
+function clearTabState(tabId) {
   lastFocusedFrame.delete(tabId);
   if (state.activeTabId === tabId) {
     state.activeTabId = null;
     state.activeIsExtTab = false;
     setIconActive(false);
   }
+}
+
+browser.tabs.onRemoved.addListener(clearTabState);
+
+browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (!changeInfo || changeInfo.status !== "loading") return;
+  clearTabState(tabId);
 });
 
 browser.tabs.onActivated.addListener(({ tabId }) => {

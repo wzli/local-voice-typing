@@ -127,7 +127,10 @@ window.addEventListener(
   true
 );
 
+let statusReqId = 0;
+
 async function refreshModelStatus() {
+  const reqId = ++statusReqId;
   const lang = langSelect.value;
   if (!SR || typeof SR.available !== "function") {
     setStatus(modelStatusEl, "On-device SpeechRecognition API is not available in this browser build.", "err");
@@ -138,6 +141,7 @@ async function refreshModelStatus() {
   downloadBtn.disabled = true;
   try {
     const avail = await SR.available({ langs: [lang], processLocally: true });
+    if (reqId !== statusReqId || langSelect.value !== lang) return;
     if (avail === "available") {
       setStatus(modelStatusEl, `Installed and ready for ${lang}.`, "ok");
       downloadBtn.textContent = "Installed";
@@ -156,7 +160,9 @@ async function refreshModelStatus() {
       downloadBtn.disabled = true;
     }
   } catch (e) {
+    if (reqId !== statusReqId || langSelect.value !== lang) return;
     setStatus(modelStatusEl, `Could not check model: ${e.message || e}`, "err");
+    downloadBtn.textContent = "Download Model";
     downloadBtn.disabled = false;
   }
 }
@@ -164,26 +170,33 @@ async function refreshModelStatus() {
 downloadBtn.addEventListener("click", async () => {
   const lang = langSelect.value;
   if (!SR || typeof SR.install !== "function") return;
+  const reqId = ++statusReqId;
   downloadBtn.disabled = true;
   setStatus(modelStatusEl, `Approve the download prompt in the address bar to install ${lang}…`, "warn");
   try {
     const ok = await SR.install({ langs: [lang] });
+    if (reqId !== statusReqId || langSelect.value !== lang) return;
     if (ok) {
       setStatus(modelStatusEl, `Installed and ready for ${lang}.`, "ok");
       downloadBtn.textContent = "Installed";
     } else {
       setStatus(modelStatusEl, "Model download was cancelled or failed. Click Download Model to retry.", "warn");
+      downloadBtn.textContent = "Download Model";
       downloadBtn.disabled = false;
     }
   } catch (e) {
+    if (reqId !== statusReqId || langSelect.value !== lang) return;
     setStatus(modelStatusEl, `Download error: ${e.message || e}`, "err");
+    downloadBtn.textContent = "Download Model";
     downloadBtn.disabled = false;
   }
 });
 
 langSelect.addEventListener("change", async () => {
   const lang = langSelect.value;
+  const reqId = ++statusReqId;
   await browser.runtime.sendMessage({ type: "setLang", lang });
+  if (reqId !== statusReqId || langSelect.value !== lang) return;
   await refreshModelStatus();
 });
 
