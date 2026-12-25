@@ -131,18 +131,24 @@
   function insertIntoTextControlFallback(el, text) {
     const start = typeof el.selectionStart === "number" ? el.selectionStart : el.value.length;
     const end = typeof el.selectionEnd === "number" ? el.selectionEnd : el.value.length;
+    let effectiveText = text;
+    if (typeof el.maxLength === "number" && el.maxLength >= 0) {
+      const remaining = Math.max(0, el.maxLength - (el.value.length - (end - start)));
+      effectiveText = text.slice(0, remaining);
+      if (!effectiveText && start === end) return;
+    }
     const proto =
       el.tagName === "TEXTAREA"
         ? HTMLTextAreaElement.prototype
         : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
-    const nextValue = el.value.slice(0, start) + text + el.value.slice(end);
+    const nextValue = el.value.slice(0, start) + effectiveText + el.value.slice(end);
     if (setter) {
       setter.call(el, nextValue);
     } else {
       el.value = nextValue;
     }
-    const caret = start + text.length;
+    const caret = start + effectiveText.length;
     try {
       el.setSelectionRange(caret, caret);
     } catch {
@@ -153,7 +159,7 @@
         bubbles: true,
         cancelable: false,
         inputType: "insertText",
-        data: text,
+        data: effectiveText,
       })
     );
   }
@@ -175,6 +181,8 @@
 
     const isTextControl = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
     const beforeVal = isTextControl ? el.value : null;
+    const beforeStart = isTextControl ? el.selectionStart : null;
+    const beforeEnd = isTextControl ? el.selectionEnd : null;
 
     let inserted = false;
     try {
@@ -183,7 +191,19 @@
       inserted = false;
     }
 
-    if (isTextControl && (!inserted || el.value === beforeVal)) {
+    const unchanged =
+      isTextControl &&
+      el.value === beforeVal &&
+      el.selectionStart === beforeStart &&
+      el.selectionEnd === beforeEnd;
+    const canInsertMore =
+      !isTextControl ||
+      typeof el.maxLength !== "number" ||
+      el.maxLength < 0 ||
+      el.value.length < el.maxLength ||
+      beforeStart !== beforeEnd;
+
+    if (isTextControl && (!inserted || (unchanged && canInsertMore))) {
       insertIntoTextControlFallback(el, toInsert);
     }
 
@@ -193,7 +213,9 @@
   // --- Top-frame SpeechRecognition engine + floating HUD ---
   const srState = {
     active: false,
+    starting: false,
     stopping: false,
+    gen: 0,
     rec: null,
     restartTimer: null,
     restartTimestamps: [],
@@ -335,25 +357,30 @@
     }
   }
 
+  function releaseRec(rec) {
+    if (!rec) return;
+    try {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      rec.onstart = null;
+      rec.stop();
+    } catch {
+      try { rec.abort(); } catch {}
+    }
+  }
+
   function stopDictation(errorText = "") {
     if (!IS_TOP) return;
+    srState.gen++;
+    srState.starting = false;
     srState.stopping = true;
     srState.active = false;
     clearRestartTimer();
 
     const rec = srState.rec;
     srState.rec = null;
-    if (rec) {
-      try {
-        rec.onresult = null;
-        rec.onerror = null;
-        rec.onend = null;
-        rec.onstart = null;
-        rec.stop();
-      } catch {
-        try { rec.abort(); } catch {}
-      }
-    }
+    releaseRec(rec);
 
     browser.runtime.sendMessage({ type: "dictationState", active: false }).catch(() => {});
     if (errorText) {
@@ -387,6 +414,12 @@
       return;
     }
 
+    if (srState.rec) {
+      const prev = srState.rec;
+      srState.rec = null;
+      releaseRec(prev);
+    }
+
     const rec = new SR();
     rec.lang = lang;
     rec.continuous = true;
@@ -397,12 +430,12 @@
     srState.rec = rec;
 
     rec.onstart = () => {
-      if (!srState.active) return;
+      if (!srState.active || srState.rec !== rec) return;
       showHud("listening", `Listening (${lang})…`);
     };
 
     rec.onresult = async (event) => {
-      if (!srState.active) return;
+      if (!srState.active || srState.rec !== rec) return;
       let finalChunk = "";
       let interimChunk = "";
 
@@ -419,6 +452,7 @@
 
       if (finalChunk.trim()) {
         const resp = await commitFinalText(finalChunk);
+        if (!srState.active || srState.rec !== rec) return;
         if (resp && resp.noTarget) {
           showHud("listening", "Click inside a text box first…");
           return;
@@ -429,7 +463,7 @@
     };
 
     rec.onerror = (event) => {
-      if (!srState.active || srState.stopping) return;
+      if (!srState.active || srState.stopping || srState.rec !== rec) return;
       const err = event.error || "unknown";
       const msg = event.message || "";
 
@@ -457,7 +491,8 @@
     };
 
     rec.onend = () => {
-      if (srState.rec === rec) srState.rec = null;
+      if (srState.rec !== rec) return;
+      srState.rec = null;
       if (!srState.active || srState.stopping) return;
 
       const now = Date.now();
@@ -483,7 +518,7 @@
   }
 
   async function startDictation() {
-    if (!IS_TOP) return;
+    if (!IS_TOP || srState.active || srState.starting || document.hidden) return;
     if (!window.isSecureContext) {
       showHud("error", "Voice typing requires HTTPS or localhost.");
       return;
@@ -495,33 +530,50 @@
       return;
     }
 
-    // Refresh latest lang from storage
-    try {
-      const res = await browser.storage.local.get({ lang: DEFAULT_LANG });
-      if (res?.lang) lang = res.lang;
-    } catch {}
+    srState.starting = true;
+    srState.stopping = false;
+    const gen = ++srState.gen;
 
-    if (typeof SR.available === "function") {
+    try {
+      // Refresh latest lang from storage
       try {
-        const avail = await SR.available({ langs: [lang], processLocally: true });
-        if (avail !== "available") {
-          showHud("error", `Local speech model for ${lang} needs download — opening settings…`);
-          browser.runtime
-            .sendMessage({ type: "openSetup", reason: "model", detail: `${lang}:${avail}` })
-            .catch(() => {});
-          return;
+        const res = await browser.storage.local.get({ lang: DEFAULT_LANG });
+        if (res?.lang) lang = res.lang;
+      } catch {}
+
+      if (gen !== srState.gen || document.hidden || srState.stopping) return;
+
+      if (typeof SR.available === "function") {
+        try {
+          const avail = await SR.available({ langs: [lang], processLocally: true });
+          if (gen !== srState.gen || document.hidden || srState.stopping) return;
+          if (avail !== "available") {
+            showHud("error", `Local speech model for ${lang} needs download — opening settings…`);
+            browser.runtime
+              .sendMessage({ type: "openSetup", reason: "model", detail: `${lang}:${avail}` })
+              .catch(() => {});
+            return;
+          }
+        } catch {
+          if (gen !== srState.gen || document.hidden || srState.stopping) return;
+          // Proceed and let sr.start() surface any issue
         }
-      } catch {
-        // Proceed and let sr.start() surface any issue
+      }
+
+      if (gen !== srState.gen || document.hidden || srState.stopping) return;
+
+      srState.starting = false;
+      srState.active = true;
+      srState.stopping = false;
+      srState.restartTimestamps = [];
+      browser.runtime.sendMessage({ type: "dictationState", active: true }).catch(() => {});
+      showHud("starting", `Starting (${lang})…`);
+      startRecognitionInstance();
+    } finally {
+      if (gen === srState.gen) {
+        srState.starting = false;
       }
     }
-
-    srState.active = true;
-    srState.stopping = false;
-    srState.restartTimestamps = [];
-    browser.runtime.sendMessage({ type: "dictationState", active: true }).catch(() => {});
-    showHud("starting", `Starting (${lang})…`);
-    startRecognitionInstance();
   }
 
   function toggleDictation() {
@@ -529,7 +581,7 @@
       browser.runtime.sendMessage({ type: "toggleFromSubframe" }).catch(() => {});
       return;
     }
-    if (srState.active) {
+    if (srState.active || srState.starting) {
       stopDictation();
     } else {
       startDictation();
@@ -552,25 +604,52 @@
 
   if (IS_TOP) {
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && srState.active) {
+      if (document.hidden && (srState.active || srState.starting)) {
         stopDictation();
       }
     });
     window.addEventListener("pagehide", () => {
-      if (srState.active) {
+      if (srState.active || srState.starting) {
         stopDictation();
       }
     });
   }
 
+  let currentTabId = null;
+  const currentTabReady = browser.tabs?.getCurrent
+    ? browser.tabs
+        .getCurrent()
+        .then((tab) => {
+          if (tab && typeof tab.id === "number") currentTabId = tab.id;
+        })
+        .catch(() => {})
+    : Promise.resolve();
+
   browser.runtime.onMessage.addListener((msg) => {
     if (!msg || typeof msg !== "object") return;
-    if (msg.type === "toggleDictation" && IS_TOP) {
-      toggleDictation();
-      return Promise.resolve({ ok: true });
-    }
-    if (msg.type === "stopDictation" && IS_TOP) {
-      stopDictation();
+    if ((msg.type === "toggleDictation" || msg.type === "stopDictation") && IS_TOP) {
+      if (msg._ext && typeof msg.targetTabId === "number") {
+        if (!browser.tabs?.getCurrent) return;
+        const runIfTarget = () => {
+          if (currentTabId !== msg.targetTabId) return;
+          if (msg.type === "toggleDictation") {
+            toggleDictation();
+          } else {
+            stopDictation();
+          }
+          return { ok: true };
+        };
+        if (currentTabId !== null) {
+          const res = runIfTarget();
+          return res ? Promise.resolve(res) : undefined;
+        }
+        return currentTabReady.then(runIfTarget);
+      }
+      if (msg.type === "toggleDictation") {
+        toggleDictation();
+      } else {
+        stopDictation();
+      }
       return Promise.resolve({ ok: true });
     }
     if (msg.type === "insert") {
